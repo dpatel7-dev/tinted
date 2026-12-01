@@ -367,3 +367,22 @@ test('getting Wine: the newest stable build, unpacked into ~/.tinted/wine', asyn
     delete process.env.TINTED_WINE_RELEASES;
   }
 });
+
+test('uninstalling takes tinted away but keeps your apps and bottles', async () => {
+  const bin = path.join(box.root, 'bin', 'tinted');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, '#!/bin/sh\n');
+  fs.writeFileSync(path.join(box.home, 'launcher'), bin + '\n');
+  fs.mkdirSync(path.join(box.home, 'app', 'bin'), { recursive: true });
+  const before = Store.apps.list().length;
+  let said = '';
+  const was = process.stdout.write;
+  process.stdout.write = (s) => { said += s; return true; };
+  try { await Cli.main(['uninstall']); } finally { process.stdout.write = was; }
+  assert.match(said, /uninstalled/);
+  assert.ok(!fs.existsSync(bin));
+  assert.ok(!fs.existsSync(path.join(box.home, 'app')));
+  assert.ok(!fs.existsSync(path.join(box.home, 'launcher')));
+  assert.equal(Store.apps.list().length, before);
+  assert.ok(Wine.bottles().length > 0);
+});

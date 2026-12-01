@@ -138,6 +138,7 @@ async function start({ port, idleMinutes = 0, log = () => {} } = {}) {
         return { text: text.split('\n').slice(-300).join('\n') };
       }
       case 'window': Open.openWindow(server.url, { width: 1180, height: 780 }); return { ok: true };
+      case 'quit': setTimeout(() => close().then(() => { if (idleMinutes > 0) process.exit(0); }), 50); return { ok: true };
       default: throw Object.assign(new Error(`tinted doesn't know "${what}".`), { status: 404 });
     }
   }

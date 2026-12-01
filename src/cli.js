@@ -44,6 +44,7 @@ const HELP = `
   tinted tool <bottle> <winecfg|taskmgr|regedit|cmd|explorer|control|uninstaller>
   tinted log <bottle>        what Wine said (when an app won't start)
   tinted doctor              is everything ready?
+  tinted update · uninstall  (uninstalling keeps your apps and bottles in ~/.tinted)
 
   Each app gets a bottle: a pretend Windows computer of its own, with its own
   C: drive, so apps can't upset each other. It all lives in ~/.tinted.
@@ -106,7 +107,7 @@ async function main(argv) {
   if (cmd === 'help' || cmd === '--help' || cmd === '-h') return say(HELP);
 
   // the first time on a Mac: tinted gets its own Mac app too (~/Applications/Tinted.app)
-  if (Wine.MAC && !fs.existsSync(path.join(require('os').homedir(), 'Applications', 'Tinted.app')) && !['serve', 'mac-app'].includes(cmd)) {
+  if (Wine.MAC && !fs.existsSync(path.join(require('os').homedir(), 'Applications', 'Tinted.app')) && !['serve', 'mac-app', 'uninstall', 'update'].includes(cmd)) {
     try { require('./mac').mainApp(path.join(__dirname, '..', 'assets', 'tinted.png')); } catch { /* not important */ }
   }
 
@@ -194,8 +195,7 @@ async function main(argv) {
       return undefined;
     }
     case 'remove':
-    case 'rm':
-    case 'uninstall': {
+    case 'rm': {
       const keep = !!flag(args, '--keep-bottle');
       const a = pickApp(args.join(' '));
       if (a.launcher) require('./mac').removeFromLaunchpad(a);
@@ -263,11 +263,44 @@ async function main(argv) {
       say(found.length ? `  Found ${found.map((a) => a.name).join(', ')}.` : '  Nothing new.');
       return undefined;
     }
+    case 'update': return update();
+    case 'uninstall': return uninstall();
     default:
       // `tinted something.exe` adds it
       if (/\.(exe|msi)$/i.test(cmd) || /\.(exe|msi)$/i.test(argv.join(' '))) return main(['add', ...argv]);
       throw new Error(`tinted doesn't know "${cmd}". See what it can do: tinted help`);
   }
+}
+
+/** Get the newest tinted (the installer updates too): from the website, else from GitHub. */
+function update() {
+  const { spawnSync } = require('child_process');
+  const site = 'https://djp7.pythonanywhere.com/tinted/install.sh';
+  const gh = 'https://raw.githubusercontent.com/dpatel7-dev/tinted/main/install.sh';
+  say(`  Updating tinted from ${site}`);
+  const r = spawnSync('sh', ['-c', `s=$(curl -fsSL "${site}" 2>/dev/null) || { echo "  The website didn't answer, so this comes from GitHub instead." >&2; s=$(curl -fsSL "${gh}") || exit 1; }; printf '%s\\n' "$s" | sh`], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('The update didn\'t finish. The tinted you have still works.');
+}
+
+/**
+ * Take tinted away: itself, its Mac apps and its command. Your Windows apps, their bottles
+ * and Wine stay in ~/.tinted (install tinted again to use them; delete the folder to remove them).
+ */
+async function uninstall() {
+  const root = Store.home();
+  const Mac = require('./mac');
+  // its window, if it's open
+  try { const Server = require('./server'); const port = Server.runningPort(); if (port) await require('./local').ask(port, Server.secret(), 'quit', {}, Server.HEADER).catch(() => {}); } catch { /* not running */ }
+  for (const a of Store.apps.list()) if (a.launcher) Mac.removeFromLaunchpad(a);
+  try { if (!fs.readdirSync(Mac.appsFolder()).length) fs.rmdirSync(Mac.appsFolder()); } catch { /* not there */ }
+  if (Wine.MAC) fs.rmSync(path.join(require('os').homedir(), 'Applications', 'Tinted.app'), { recursive: true, force: true });
+  let launcher = '';
+  try { launcher = fs.readFileSync(path.join(root, 'launcher'), 'utf8').trim(); } catch { /* not from the installer */ }
+  fs.rmSync(path.join(root, 'app'), { recursive: true, force: true });
+  fs.rmSync(path.join(root, 'node'), { recursive: true, force: true });
+  fs.rmSync(path.join(root, 'launcher'), { force: true });
+  if (launcher && /tinted$/.test(launcher)) fs.rmSync(launcher, { force: true });
+  say(`  tinted is uninstalled. ${c(`Your Windows apps, their bottles and Wine are still in ${root}: install tinted again to use them, or delete that folder to remove them for good.`, '#a197aa')}`);
 }
 
 module.exports = { main, openWindow, ensureServer, HELP };
