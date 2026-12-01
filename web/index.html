@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>tinted</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tinted.css">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<header class="top glass">
+  <canvas id="rose" width="28" height="15" aria-hidden="true"></canvas>
+  <h1>tinted</h1>
+  <span class="pill" id="wine" hidden><i></i><span id="wineText"></span></span>
+  <nav class="seg" id="views" aria-label="Show">
+    <button type="button" data-view="apps" aria-pressed="true">Apps</button>
+    <button type="button" data-view="bottles" aria-pressed="false">Bottles</button>
+  </nav>
+  <span class="sp"></span>
+  <button type="button" class="add" id="addBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add a Windows app</button>
+</header>
+
+<main id="main">
+  <!-- no Wine yet -->
+  <section class="setup glass" id="setup" hidden>
+    <canvas id="roseBig" width="28" height="15" aria-hidden="true"></canvas>
+    <div>
+      <h2>Windows apps, right on your Mac.</h2>
+      <p id="setupText">tinted runs them with <b>Wine</b>, a free program that does what Windows does underneath. Getting it takes a few minutes: about 200&nbsp;MB, kept in your home folder, so no password is needed.</p>
+      <div class="setupGo"><button type="button" class="main big" id="getWine">Get Wine</button><span class="small" id="setupNote">From github.com/Gcenx/macOS_Wine_builds, the same Wine Homebrew uses.</span></div>
+      <div class="rosetta" id="rosetta" hidden>
+        <p><b>One thing first, and it needs an administrator.</b> This Mac has an Apple chip, and Wine is made for Intel chips, so it runs through Apple's <b>Rosetta 2</b>. Ask whoever looks after this Mac to run this in Terminal once:</p>
+        <div class="code"><code>softwareupdate --install-rosetta --agree-to-license</code><button type="button" class="btn" id="copyRosetta">Copy</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- your apps -->
+  <section id="appsView" class="sheet glass" aria-label="Your Windows apps">
+    <ul class="grid" id="grid"></ul>
+    <div class="empty" id="empty" hidden>
+      <div class="drop"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="9" width="34" height="26" rx="3"/><path d="M7 16h34M15 41h18M24 35v6"/><path d="M24 20v9M20 25l4 4 4-4"/></svg></div>
+      <h2>Add your first Windows app</h2>
+      <p>Drop its installer here, or the app itself (an <b>.exe</b> or <b>.msi</b> file), or choose it with <b>Add a Windows app</b>. Each app gets a bottle of its own: a pretend Windows computer, so apps can't upset each other.</p>
+    </div>
+  </section>
+
+  <!-- bottles -->
+  <section id="bottlesView" class="sheet glass" aria-label="Bottles" hidden>
+    <p class="lede">A bottle is a pretend Windows computer with its own <b>C:</b> drive. Each app you add gets one. Change how one behaves here, or open Windows' own tools inside it.</p>
+    <ul class="bottles" id="bottles"></ul>
+  </section>
+</main>
+
+<!-- one app, picked -->
+<aside class="inspector glass" id="inspector" hidden aria-label="App">
+  <button type="button" class="icon x" id="inspClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="iconBig" id="inspIcon"></div>
+  <input class="title" id="inspName" aria-label="Name" spellcheck="false">
+  <p class="who" id="inspWho"></p>
+  <div class="acts">
+    <button type="button" class="main" id="inspOpen">Open</button>
+    <button type="button" class="btn" id="inspClose2">Close it</button>
+  </div>
+  <label class="toggle" id="inspLaunch"><input type="checkbox" id="inspLaunchpad"><span></span>In Launchpad, Spotlight and the Dock</label>
+  <dl class="facts" id="inspFacts"></dl>
+  <div class="links">
+    <button type="button" class="linkish" id="inspFiles">Show its files in Finder</button>
+    <button type="button" class="linkish" id="inspBottle">Its bottle's settings</button>
+    <button type="button" class="linkish danger" id="inspRemove">Remove…</button>
+  </div>
+</aside>
+
+<!-- adding an app -->
+<dialog id="addDlg"><form method="dialog" class="glass">
+  <div class="addHead"><div class="iconBig" id="addIcon"></div><div><input class="title" id="addName" aria-label="Name" spellcheck="false"><p class="who" id="addWho"></p></div></div>
+  <fieldset class="choice" id="addHow">
+    <legend>What is it?</legend>
+    <label><input type="radio" name="how" value="install"><span><b>An installer</b><small>tinted runs it in a new bottle. Finish its steps in the window that opens; tinted then finds the app it installed.</small></span></label>
+    <label><input type="radio" name="how" value="open"><span><b>The app itself</b><small>Nothing to install: tinted keeps a copy in a bottle of its own, so it still works if the original moves.</small></span></label>
+  </fieldset>
+  <div class="row end"><button type="button" class="btn" id="addCancel">Cancel</button><button type="button" class="main" id="addGo">Add it</button></div>
+</form></dialog>
+
+<!-- are you sure -->
+<dialog id="askDlg"><form method="dialog" class="glass">
+  <h3 id="askTitle"></h3><p id="askText"></p>
+  <div class="row end"><button type="button" class="btn" value="no" id="askNo">Cancel</button><button type="button" class="main danger" id="askYes">Remove</button></div>
+</form></dialog>
+
+<!-- what Wine said -->
+<dialog id="logDlg"><form method="dialog" class="glass wide">
+  <h3 id="logTitle">What Wine said</h3><pre id="logText"></pre>
+  <div class="row end"><button type="button" class="btn" id="logClose">Close</button></div>
+</form></dialog>
+
+<div class="dropping" id="dropping" hidden><div><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 8v24M14 22l10 10 10-10M10 40h28"/></svg><b>Drop it to add it</b><span>An installer, or the app itself: .exe or .msi</span></div></div>
+<ol class="jobs" id="jobs" aria-live="polite"></ol>
+
+<script id="config" type="application/json">__CONFIG__</script>
+<script src="rose.js"></script>
+<script src="scene.js"></script>
+<script src="tinted.js"></script>
+</body>
+</html>
